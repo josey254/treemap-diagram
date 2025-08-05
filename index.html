@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Treemap Diagram</title>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="https://cdn.freecodecamp.org/testable-projects-fcc/v1/bundle.js"></script>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #f9f9f9;
+      text-align: center;
+    }
+    #title {
+      font-size: 2rem;
+      margin: 20px 0 10px;
+    }
+    #description {
+      margin-bottom: 20px;
+    }
+    .tile {
+      stroke: white;
+    }
+    #tooltip {
+      position: absolute;
+      background-color: rgba(0, 0, 0, 0.7);
+      color: white;
+      padding: 8px;
+      font-size: 12px;
+      border-radius: 5px;
+      pointer-events: none;
+      display: none;
+    }
+    #legend {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 20px;
+    }
+    .legend-item {
+      width: 20px;
+      height: 20px;
+      margin: 5px;
+    }
+    .legend-label {
+      margin: 5px 10px;
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <h1 id="title">Movie Sales</h1>
+  <p id="description">Top movie sales categorized by genre</p>
+  <div id="tooltip"></div>
+  <svg id="treemap" width="1000" height="600"></svg>
+  <div id="legend"></div>
+
+  <script>
+    const width = 1000;
+    const height = 600;
+    const svg = d3.select("#treemap");
+
+    const tooltip = d3.select("#tooltip");
+
+    const colorScale = d3.scaleOrdinal(d3.schemeCategory10);
+
+    d3.json("https://cdn.freecodecamp.org/testable-projects-fcc/data/tree_map/movie-data.json").then(data => {
+      const root = d3
+        .hierarchy(data)
+        .sum(d => d.value)
+        .sort((a, b) => b.value - a.value);
+
+      d3.treemap()
+        .size([width, height])
+        .padding(1)
+        (root);
+
+      // Draw tiles
+      const tile = svg
+        .selectAll("g")
+        .data(root.leaves())
+        .enter()
+        .append("g")
+        .attr("transform", d => `translate(${d.x0},${d.y0})`);
+
+      tile
+        .append("rect")
+        .attr("class", "tile")
+        .attr("width", d => d.x1 - d.x0)
+        .attr("height", d => d.y1 - d.y0)
+        .attr("data-name", d => d.data.name)
+        .attr("data-category", d => d.data.category)
+        .attr("data-value", d => d.data.value)
+        .attr("fill", d => colorScale(d.data.category))
+        .on("mouseover", (event, d) => {
+          tooltip
+            .style("display", "block")
+            .style("left", event.pageX + 10 + "px")
+            .style("top", event.pageY - 40 + "px")
+            .attr("data-value", d.data.value)
+            .html(`Name: ${d.data.name}<br>Category: ${d.data.category}<br>Value: ${d.data.value}`);
+        })
+        .on("mouseout", () => tooltip.style("display", "none"));
+
+      // Add text labels
+      tile
+        .append("text")
+        .selectAll("tspan")
+        .data(d => d.data.name.split(/(?=[A-Z][^A-Z])/g))
+        .enter()
+        .append("tspan")
+        .attr("x", 4)
+        .attr("y", (d, i) => 12 + i * 10)
+        .text(d => d)
+        .attr("font-size", "10px");
+
+      // Create legend
+      const categories = [...new Set(root.leaves().map(d => d.data.category))];
+
+      const legend = d3.select("#legend");
+
+      categories.forEach(cat => {
+        const item = legend.append("div").style("display", "flex").style("align-items", "center");
+
+        item.append("div")
+          .attr("class", "legend-item")
+          .style("background-color", colorScale(cat));
+
+        item.append("span")
+          .attr("class", "legend-label")
+          .text(cat);
+      });
+    });
+  </script>
+</body>
+</html>
